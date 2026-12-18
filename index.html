@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b10">
+<meta name="robots" content="noindex">
+<title>PS Arcade</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0b10'/%3E%3Cpath d='M9 21V11h5a3.5 3.5 0 0 1 0 7H9' fill='none' stroke='%237c6cff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='18' r='3' fill='%23ededf2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #0b0b10; color: #ededf2;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 20px; }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand span { color: #7c6cff; }
+  h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.5px; }
+  p { margin: 0; color: #9a9aab; line-height: 1.55; }
+  .status { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #9a9aab; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #6c6c80; flex: none; }
+  .dot.live { background: #3ddc97; box-shadow: 0 0 0 4px rgba(61, 220, 151, 0.12); }
+  .dot.checking { background: #7c6cff; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .dot.checking { animation: none; } }
+  button, a.btn {
+    align-self: flex-start; min-height: 44px; padding: 11px 18px; border-radius: 10px;
+    border: 1px solid #26262f; background: #15151d; color: #ededf2;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
+  }
+  button:hover, a.btn:hover { background: #1d1d28; }
+  a.btn.primary { background: #7c6cff; border-color: transparent; color: #fff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">PS <span>Arcade</span></div>
+  <h1 id="title">Finding the arcade…</h1>
+  <p id="text">One moment.</p>
+  <div class="status" role="status"><span class="dot checking" id="dot"></span><span id="status">Checking</span></div>
+  <a class="btn primary" id="go" hidden>Go to the arcade</a>
+  <button type="button" id="retry" hidden>Check again</button>
+</main>
+<script>
+(function () {
+  // link.json is updated by the arcade each time it starts on the host's computer.
+  var REPO_API = "https://api.github.com/repos/abratica/arcade/contents/link.json?ref=main";
+  var ALLOWED = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+  var params = new URLSearchParams(location.search);
+  var room = params.get("room");
+  var $ = function (id) { return document.getElementById(id); };
+  var timer = null;
+
+  function show(state, title, text, status) {
+    $("title").textContent = title;
+    $("text").textContent = text;
+    $("status").textContent = status;
+    $("dot").className = "dot " + state;
+    $("retry").hidden = state !== "";
+  }
+
+  function getLink() {
+    // The GitHub API is updated right away; the plain file can lag a few minutes behind.
+    return fetch(REPO_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .catch(function () {
+        return fetch("link.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); });
+      });
+  }
+
+  function isOpen(url) {
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, 8000);
+    return fetch(url + "/api/site", { cache: "no-store", signal: ctrl.signal })
+      .then(function (r) { clearTimeout(t); return r.ok; })
+      .catch(function () { clearTimeout(t); return false; });
+  }
+
+  function check() {
+    clearTimeout(timer);
+    show("checking", "Finding the arcade…", "One moment.", "Checking");
+    getLink()
+      .then(function (info) {
+        var url = info && typeof info.url === "string" ? info.url.replace(/\/+$/, "") : "";
+        if (!ALLOWED.test(url)) throw new Error("no link");
+        return isOpen(url).then(function (open) {
+          if (!open) throw new Error("closed");
+          var dest = url + (room && /^[a-f0-9]{4,16}$/.test(room) ? "/room.html?id=" + room : "/");
+          show("live", "The arcade is open", "Taking you in…", "Open");
+          $("go").href = dest;
+          $("go").hidden = false;
+          location.replace(dest);
+        });
+      })
+      .catch(function () {
+        show("", "The arcade is closed", "The host's computer isn't running the arcade right now. Keep this page open and it will let you in as soon as it opens.", "Closed · checking again every 20 seconds");
+        timer = setTimeout(check, 20000);
+      });
+  }
+
+  $("retry").addEventListener("click", check);
+  check();
+})();
+</script>
+</body>
+</html>
