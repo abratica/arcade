@@ -52,7 +52,7 @@
 (function () {
   // link.json is updated by the arcade each time it starts on the host's computer.
   var REPO_API = "https://api.github.com/repos/abratica/arcade/contents/link.json?ref=main";
-  var ALLOWED = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+  var ALLOWED = /^https:\/\/([a-z0-9-]+\.trycloudflare\.com|ps-arcade\.[a-z0-9-]+\.ts\.net)$/;
   var params = new URLSearchParams(location.search);
   var room = params.get("room");
   var $ = function (id) { return document.getElementById(id); };
