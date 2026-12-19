@@ -91,7 +91,9 @@
         var url = info && typeof info.url === "string" ? info.url.replace(/\/+$/, "") : "";
         if (!ALLOWED.test(url)) throw new Error("no link");
         return isOpen(url).then(function (open) {
-          if (!open) throw new Error("closed");
+          // The Tailscale address is permanent, so go there even if the quick check fails
+          // (on the host's own laptop the browser can block this check).
+          if (!open && !/\.ts\.net$/.test(url)) throw new Error("closed");
           var dest = url + (room && /^[a-f0-9]{4,16}$/.test(room) ? "/room.html?id=" + room : "/");
           show("live", "The arcade is open", "Taking you in…", "Open");
           $("go").href = dest;
